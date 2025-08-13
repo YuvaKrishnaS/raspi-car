@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RaspiCar Controller</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f0f23, #1a1a2e, #16213e);
+            color: #ffffff;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 300;
+            letter-spacing: 3px;
+            background: linear-gradient(45deg, #64ffda, #1de9b6, #00bcd4);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+        }
+
+        .status-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #4caf50;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 30px;
+            flex: 1;
+        }
+
+        .camera-section {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 20px;
+            padding: 20px;
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .camera-container {
+            position: relative;
+            aspect-ratio: 4/3;
+            border-radius: 15px;
+            overflow: hidden;
+            background: #000;
+            border: 2px solid rgba(100, 255, 218, 0.3);
+        }
+
+        #cameraFeed {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .camera-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            color: #64ffda;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .camera-overlay.show {
+            opacity: 1;
+        }
+
+        #cameraStatus {
+            text-align: center;
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 10px;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+
+        .controls-section {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 20px;
+            padding: 20px;
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .speed-control {
+            margin-bottom: 30px;
+        }
+
+        .speed-label {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .speed-value {
+            background: linear-gradient(45deg, #64ffda, #00bcd4);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-size: 1.2rem;
+            font-weight: 600;
+        }
+
+        .slider-container {
+            position: relative;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 100%;
+            background: transparent;
+            outline: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 2;
+        }
+
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: linear-gradient(45deg, #64ffda, #00bcd4);
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(100, 255, 218, 0.5);
+        }
+
+        .slider::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: linear-gradient(45deg, #64ffda, #00bcd4);
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 0 10px rgba(100, 255, 218, 0.5);
+        }
+
+        .slider-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4caf50, #8bc34a, #cddc39, #ffeb3b, #ff9800, #f44336);
+            border-radius: 4px;
+            transition: width 0.3s;
+        }
+
+        /* Mobile Controls - Joystick */
+        .mobile-controls {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .joystick-container {
+            position: relative;
+            width: 200px;
+            height: 200px;
+        }
+
+        .joystick-base {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: conic-gradient(from 0deg, #1a1a2e, #16213e, #0f0f23, #16213e, #1a1a2e);
+            border: 3px solid rgba(100, 255, 218, 0.3);
+            position: relative;
+            box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .joystick-knob {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #64ffda, #00bcd4, #0097a7);
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 5px 15px rgba(100, 255, 218, 0.3);
+        }
+
+        .joystick-knob:active {
+            transform: translate(-50%, -50%) scale(0.95);
+        }
+
+        /* Desktop Controls - Buttons */
+        .desktop-controls {
+            display: none;
+            gap: 20px;
+        }
+
+        .control-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            max-width: 300px;
+            margin: 0 auto;
+        }
+
+        .control-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(100, 255, 218, 0.3);
+            border-radius: 15px;
+            color: #64ffda;
+            font-size: 1rem;
+            font-weight: 500;
+            padding: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+            backdrop-filter: blur(10px);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .control-btn:hover {
+            background: rgba(100, 255, 218, 0.2);
+            border-color: #64ffda;
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(100, 255, 218, 0.2);
+        }
+
+        .control-btn:active {
+            transform: translateY(0);
+        }
+
+        .control-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(45deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+            transition: left 0.5s;
+        }
+
+        .control-btn:hover::before {
+            left: 100%;
+        }
+
+        .control-btn.forward { grid-column: 2; }
+        .control-btn.left { grid-column: 1; grid-row: 2; }
+        .control-btn.stop { grid-column: 2; grid-row: 2; background: rgba(244, 67, 54, 0.2); border-color: rgba(244, 67, 54, 0.5); color: #f44336; }
+        .control-btn.right { grid-column: 3; grid-row: 2; }
+        .control-btn.backward { grid-column: 2; grid-row: 3; }
+
+        /* Responsive Design */
+        @media (min-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr 400px;
+                align-items: start;
+            }
+
+            .mobile-controls {
+                display: none;
+            }
+
+            .desktop-controls {
+                display: block;
+            }
+        }
+
+        @media (min-width: 1024px) {
+            .main-content {
+                grid-template-columns: 1fr 450px;
+            }
+
+            .header h1 {
+                font-size: 3rem;
+            }
+        }
+
+        /* Loading Animation */
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(100, 255, 218, 0.3);
+            border-radius: 50%;
+            border-top-color: #64ffda;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>RaspiCar</h1>
+            <div class="status-indicator">
+                <div class="status-dot"></div>
+                <span>System Active</span>
+            </div>
+        </header>
+
+        <main class="main-content">
+            <section class="camera-section">
+                <div class="camera-container">
+                    <img id="cameraFeed" src="{{ url_for('video_feed') }}" alt="Camera Stream">
+                    <div class="camera-overlay" id="cameraOverlay">
+                        <div class="loading"></div>
+                    </div>
+                </div>
+                <div id="cameraStatus">Loading camera stream...</div>
+            </section>
+
+            <section class="controls-section">
+                <div class="speed-control">
+                    <div class="speed-label">
+                        <span>Speed Control</span>
+                        <span class="speed-value"><span id="speedValue">{{ speed }}</span>%</span>
+                    </div>
+                    <div class="slider-container">
+                        <div class="slider-fill" id="sliderFill"></div>
+                        <input type="range" min="0" max="100" value="{{ speed }}" class="slider" id="speedSlider">
+                    </div>
+                </div>
+
+                <!-- Mobile Controls -->
+                <div class="mobile-controls">
+                    <div class="joystick-container">
+                        <div class="joystick-base">
+                            <div class="joystick-knob" id="joystickKnob"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Desktop Controls -->
+                <div class="desktop-controls">
+                    <div class="control-grid">
+                        <button class="control-btn forward" onclick="move('forward')">^<br>Forward</button>
+                        <button class="control-btn left" onclick="move('left')">left<br>Left</button>
+                        <button class="control-btn stop" onclick="move('stop')">STOP</button>
+                        <button class="control-btn right" onclick="move('right')">right<br>Right</button>
+                        <button class="control-btn backward" onclick="move('backward')">v<br>Backward</button>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        // Movement function
+        function move(direction) {
+            fetch('/move', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                body: 'direction=' + direction
+            })
+            .then(response => {
+                if (!response.ok) {
+                    console.error('Move command failed:', response.statusText);
+                }
+            })
+            .catch(error => console.error('Error sending move command:', error));
+        }
+
+        // Speed control
+        const slider = document.getElementById('speedSlider');
+        const speedLabel = document.getElementById('speedValue');
+        const sliderFill = document.getElementById('sliderFill');
+
+        function updateSliderFill(value) {
+            sliderFill.style.width = value + '%';
+        }
+
+        slider.oninput = function () {
+            speedLabel.innerText = this.value;
+            updateSliderFill(this.value);
+            fetch('/speed', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                body: 'speed=' + this.value
+            })
+            .then(response => {
+                if (!response.ok) {
+                    console.error('Speed command failed:', response.statusText);
+                }
+            })
+            .catch(error => console.error('Error sending speed command:', error));
+        };
+
+        // Initialize slider fill
+        updateSliderFill(slider.value);
+
+        // Joystick functionality for mobile
+        const joystickKnob = document.getElementById('joystickKnob');
+        const joystickBase = joystickKnob.parentElement;
+        let isDragging = false;
+        let currentDirection = null;
+
+        function getJoystickDirection(x, y) {
+            const centerX = joystickBase.offsetWidth / 2;
+            const centerY = joystickBase.offsetHeight / 2;
+            const deltaX = x - centerX;
+            const deltaY = y - centerY;
+            const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+            
+            if (distance < 30) return 'stop';
+            
+            const angle = Math.atan2(deltaY, deltaX) * 180 / Math.PI;
+            
+            if (angle >= -45 && angle < 45) return 'right';
+            if (angle >= 45 && angle < 135) return 'backward';
+            if (angle >= 135 || angle < -135) return 'left';
+            if (angle >= -135 && angle < -45) return 'forward';
+            
+            return 'stop';
+        }
+
+        function handleJoystickMove(e) {
+            if (!isDragging) return;
+            
+            const rect = joystickBase.getBoundingClientRect();
+            const x = (e.clientX || e.touches[0].clientX) - rect.left;
+            const y = (e.clientY || e.touches[0].clientY) - rect.top;
+            
+            const centerX = joystickBase.offsetWidth / 2;
+            const centerY = joystickBase.offsetHeight / 2;
+            const maxRadius = centerX - 30;
+            
+            let deltaX = x - centerX;
+            let deltaY = y - centerY;
+            const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+            
+            if (distance > maxRadius) {
+                deltaX = (deltaX / distance) * maxRadius;
+                deltaY = (deltaY / distance) * maxRadius;
+            }
+            
+            joystickKnob.style.transform = `translate(${deltaX}px, ${deltaY}px)`;
+            
+            const direction = getJoystickDirection(centerX + deltaX, centerY + deltaY);
+            if (direction !== currentDirection) {
+                currentDirection = direction;
+                move(direction);
+            }
+        }
+
+
+        function resetJoystick() {
+            isDragging = false;
+            joystickKnob.style.transform = 'translate(0, 0)';
+            if (currentDirection !== 'stop') {
+                currentDirection = 'stop';
+                move('stop');
+            }
+        }
+
+        // Mouse events
+        joystickKnob.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            e.preventDefault();
+        });
+
+        document.addEventListener('mousemove', handleJoystickMove);
+        document.addEventListener('mouseup', resetJoystick);
+
+        // Touch events
+        joystickKnob.addEventListener('touchstart', (e) => {
+            isDragging = true;
+            e.preventDefault();
+        });
+
+        document.addEventListener('touchmove', handleJoystickMove);
+        document.addEventListener('touchend', resetJoystick);
+
+        // Camera stream handling
+        const cameraFeed = document.getElementById('cameraFeed');
+        const cameraStatus = document.getElementById('cameraStatus');
+        const cameraOverlay = document.getElementById('cameraOverlay');
+
+        function reloadCameraFeed() {
+            console.log("Attempting to reload camera feed...");
+            cameraOverlay.classList.add('show');
+            cameraFeed.src = "{{ url_for('video_feed') }}?" + new Date().getTime();
+            cameraStatus.innerText = "Reconnecting...";
+            cameraStatus.style.background = "rgba(255, 152, 0, 0.2)";
+            cameraStatus.style.color = "#ff9800";
+        }
+
+        cameraFeed.onload = function() {
+            cameraOverlay.classList.remove('show');
+            cameraStatus.innerText = "Camera Active";
+            cameraStatus.style.background = "rgba(76, 175, 80, 0.2)";
+            cameraStatus.style.color = "#4caf50";
+        };
+
+        cameraFeed.onerror = function() {
+            console.error("Camera stream error. Retrying in 3 seconds...");
+            cameraOverlay.classList.add('show');
+            cameraStatus.innerText = "Connection Lost - Retrying...";
+            cameraStatus.style.background = "rgba(244, 67, 54, 0.2)";
+            cameraStatus.style.color = "#f44336";
+            setTimeout(reloadCameraFeed, 3000);
+        };
+
+        // Initial camera check
+        setTimeout(() => {
+            if (!cameraFeed.complete || cameraFeed.naturalWidth === 0) {
+                console.log("Camera feed not loaded initially, initiating reload.");
+                reloadCameraFeed();
+            }
+        }, 1000);
+    </script>
+</body>
+</html>
